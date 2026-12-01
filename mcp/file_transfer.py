@@ -5,6 +5,8 @@ Staging is bounded and explicit-close; published inputs/original results are
 never deleted by closing a transfer. All persistent IDs survive service restart.
 """
 from __future__ import annotations
+
+from progress_reporting import report_progress
 import base64
 import binascii
 from contextlib import contextmanager
@@ -318,6 +320,7 @@ def prepare_download(kind: str,identifier: str,paths: list[str],request_id: str|
             r=_read(d)
             if r['request']!=request:raise Error('request_id已用于不同下载，不覆盖')
             return _download_info(d,r)
+        report_progress('正在核对下载文件')
         target,sources=_sources(kind,identifier);selected=list(paths)
         # Include local report dependencies; never follow arbitrary server paths/URLs.
         if kind in ('job','scan'):
@@ -340,6 +343,7 @@ def prepare_download(kind: str,identifier: str,paths: list[str],request_id: str|
         _check_size(size,p['max_package_bytes'],'所选文件总量');_reserve(root,size,p);_space(2*size+1024**2,p)
         stage=Path(tempfile.mkdtemp(prefix='.download-',dir=parent))
         try:
+            report_progress('正在准备下载快照')
             copied=stage/'files';copied.mkdir();manifest={}
             for name in selected:
                 path=_select(sources,name);rel=path.relative_to(target).as_posix();dest=copied/rel;dest.parent.mkdir(parents=True,exist_ok=True)
@@ -358,6 +362,7 @@ def prepare_download(kind: str,identifier: str,paths: list[str],request_id: str|
             r={'transfer_id':transfer_id,'direction':'download','state':'ready','filename':filename,'size_bytes':blob.stat().st_size,
                'sha256':file_hash(blob),'request':request,'source_files':manifest,'archive_paths':list(manifest) if bundle else []}
             atomic_json(stage/'record.json',r);publish_directory(stage,d)
+            report_progress('下载文件已就绪')
             return _download_info(d,r)
         finally:
             if stage.exists():shutil.rmtree(stage)

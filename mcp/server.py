@@ -27,7 +27,7 @@ from starlette.requests import Request
 from starlette.responses import JSONResponse
 import uvicorn
 
-from adapters import ToolExecutionError, execute_tool, public_tool, validate_registry, unknown_tool_message
+from adapters import ToolExecutionError, public_tool, validate_registry, unknown_tool_message
 from business import MCInputError
 import resources
 import runtime_identity
@@ -204,6 +204,8 @@ class EventLog:
             parameters = json.dumps(snapshot_arguments(fields.get("arguments", {})), ensure_ascii=False,
                                     allow_nan=False, separators=(",", ":"))
             message = f"执行 {fields['name']} 完成 · 参数：{parameters}"
+        elif event == "tool.progress":
+            message = f"执行 {fields['name']} · {fields['message']}"
         elif event == "tool.failed":
             parameters = json.dumps(snapshot_arguments(fields.get("arguments", {})), ensure_ascii=False,
                                     allow_nan=False, separators=(",", ":"))
@@ -278,7 +280,10 @@ def create_mcp_server(config, log, tools=None, startup_identity=None):
                                     or name in {'openmc_cancel_job', 'openmc_cancel_scan', 'openmc_cancel_example', 'openmc_slurm_cancel', 'openmc_close_transfer'})
             if drift['restart_required'] and not allowed_during_drift:
                 raise ToolExecutionError('服务代码/契约已漂移，已阻止新操作；请保留现场，待无运行作业后重启MCP并刷新tools/list。仍可查询状态、环境及取消计算。' + drift['message'])
-            result = await execute_tool(registry[name], arguments)
+            from progress_reporting import execute_with_progress
+            context = server.request_context
+            result = await execute_with_progress(registry[name], arguments, context.session,
+                getattr(context.meta, 'progressToken', None), log, context.request_id)
             if drift['restart_required'] and name != 'openmc_environment' and isinstance(result, dict):
                 result['warnings'] = [*result.get('warnings', []), drift['message']]
             if name == 'openmc_environment':

@@ -1,6 +1,8 @@
 """Serial parameter scans reuse the existing calculation tools and durable local records."""
 from __future__ import annotations
 
+from progress_reporting import report_progress
+
 import csv
 import fcntl
 import itertools
@@ -96,10 +98,13 @@ def prepare_case(case_dir: str, target_dir: str, parameters: dict) -> dict:
     holder = Path(tempfile.mkdtemp(prefix='.prepare-', dir=target.parent))
     temporary = holder / 'model'
     try:
+        report_progress('正在复制模型输入')
         copy_inputs(source, temporary)
+        report_progress('正在写入并核对参数')
         result = apply_and_verify_parameters(temporary, parameters)
         source_info = provenance(temporary)
         publish_directory(temporary, target)
+        report_progress('参数副本已生成')
         from openmc_runtime import file_location
         return {'case_dir': target_dir, **file_location(target), **result, 'provenance': source_info}
     finally:

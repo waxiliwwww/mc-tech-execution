@@ -50,9 +50,9 @@ async def client(url, stdio=None):
             headers={'Authorization':'Bearer '+token} if token else None
             read,write,_=await stack.enter_async_context(streamablehttp_client(url,headers=headers))
         async with ClientSession(read,write) as session:
-            hello=await session.initialize();data=client_data();expected=(data/'VERSION').read_text().strip()
+            hello=await session.initialize();data=client_data();expected=(data/'VERSION').read_text(encoding='utf-8').strip()
             if hello.serverInfo.version!=expected:raise ValueError('MCP服务版本'+hello.serverInfo.version+'与宿主工具包'+expected+'不同；先确认正确实例，不传文件')
-            contract=json.loads((data/'config/file-transfer-tools.json').read_text())
+            contract=json.loads((data/'config/file-transfer-tools.json').read_text(encoding='utf-8'))
             found={};cursor=None
             while True:
                 listing=await session.list_tools(cursor=cursor)
@@ -127,7 +127,7 @@ def save(path, value):
 def receipt(path, identity):
     path=Path(path)
     if path.exists():
-        stored=json.loads(path.read_text())
+        stored=json.loads(path.read_text(encoding='utf-8'))
         if stored['request']!=identity:raise ValueError('回执属于不同文件、目标或服务器；保留原回执，本次换一个 --receipt')
         return stored
     stored={'request':identity,'request_id':uuid.uuid4().hex}
@@ -177,7 +177,7 @@ def verify_saved_download(target, rp, r):
 
 def verify_download_receipt(args):
     rp = Path(args.receipt).resolve()
-    r = json.loads(rp.read_text())
+    r = json.loads(rp.read_text(encoding='utf-8'))
     if r['request'].get('direction') != 'download':
         raise ValueError('需要下载回执，不接受上传回执')
     target = Path(r['request']['output']).resolve()

@@ -1,5 +1,7 @@
 """Transactional declarative-model adapter shared by direct CLI and standard MCP."""
 from __future__ import annotations
+
+from progress_reporting import report_progress
 from copy import deepcopy
 import hashlib
 import json
@@ -45,12 +47,14 @@ def build_model(case_dir: str, spec: dict) -> dict:
         shutil.copyfile(source/'openmc_model_spec.py',staging/'build_model.py')
         shutil.copytree(source/'model_validation',staging/'model_validation',
                         ignore=shutil.ignore_patterns('__pycache__','*.pyc'))
+        report_progress('正在生成模型输入')
         value=api('build-model',staging,{'spec':spec},config())
         source_hash=hashlib.sha256((staging/'model-spec.json').read_bytes()).hexdigest()
         # The trusted builder has written the marker alongside XML/spec, including
         # API version and builder identity. Keep that single source of provenance.
         if target.exists():raise Error('目标算例目录已出现；不覆盖并发创建的输入')
         publish_directory(staging,target)
+        report_progress('模型输入已生成')
     except Exception:
         # This directory was created exclusively by this attempt and never published.
         shutil.rmtree(staging,ignore_errors=True)

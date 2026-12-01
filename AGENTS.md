@@ -69,3 +69,4 @@
 | 批次总数/非活跃/活跃正向同源，设置不混同realizations/代数，未知不补数，固定源不套分解 | `tests/test_result_semantics.py` + `tests/test_result_bundle_delivery.py` + `tests/test_workflow_guidance.py`；旧矛盾括号负对照及既有StatePoint/真实Agent验证 |
 
 | stdio交接无需HTTP、断线沿原传输续传且SHA一致；能谱固定其他维度后保留能量上下界；固定源成功不误报缺k，取消后不等待 | `test_file_transfer_stdio` + `test_energy_selection` + `test_selected_report_real` + `test_keff_summary_fallback` + `test_stdio_service`；受控协议/原生SDK/真实求解分别核验 |
+| Windows中文契约/回执在非UTF-8宿主仍可下载、接续和离线核验；MCP阶段通知先于结果到达、请求隔离且通知失败不重做业务 | `tests/test_transfer_encoding.py` + `tests/test_progress_reporting.py`；实际Windows stdio另取回执 |

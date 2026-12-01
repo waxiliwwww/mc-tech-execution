@@ -5,6 +5,8 @@ original StatePoint/input files and previously exported reports are never replac
 """
 from __future__ import annotations
 
+from progress_reporting import report_progress
+
 import json
 from pathlib import Path
 import shutil
@@ -118,6 +120,7 @@ def generate_result_bundle(job_id: str, tally_id: int, score: str | None = None,
             or any(not isinstance(f,str) or f not in ('markdown','csv','docx','pdf','doc') for f in formats)
             or len(set(formats)) != len(formats)):
         raise Error('report_formats须为不重复的markdown/csv/docx/pdf/doc列表；PDF/DOC需要Office组件')
+    report_progress('正在核对原始计算结果')
     root, record, point = verified_result(job_id)
     source_hash = record['output_files'][point.name]
     checked_inputs = verify_metadata_inputs(root,record)
@@ -146,6 +149,7 @@ def generate_result_bundle(job_id: str, tally_id: int, score: str | None = None,
     destination = parent / ('bundle-' + identifier)
     stage = Path(tempfile.mkdtemp(prefix='.pending-', dir=parent))
     try:
+        report_progress('正在生成结果图和完整数据')
         if effective == 'mesh':
             chart = plot_mesh(job_id,tally_id=tally_id,score=score or tally['scores'][0],level=level,energy_bin=energy_bin,
                               format=image_format,title=title,_output_dir=stage)
@@ -172,6 +176,7 @@ def generate_result_bundle(job_id: str, tally_id: int, score: str | None = None,
                 report_chart = plot_results(job_id,**selection,style=style,format='png',title=title,_output_dir=stage)
         reports = []
         for format in formats:
+            report_progress('正在生成'+format+'报告')
             report = export_selected_job(job_id,format,selection,_output_dir=stage,_chart=report_chart,_series=series)
             reports.append({'format':format,'file':Path(report['path']).name})
         # Existing readback adds scientific warnings and provenance; only a tiny
@@ -227,8 +232,10 @@ def generate_result_bundle(job_id: str, tally_id: int, score: str | None = None,
                     'scientific_checks':overview.get('scientific_checks',{}),
                     'statistical_adequacy':overview.get('statistical_adequacy',{}),'files':files,
                     'manifest_note':'files是本包其他文件的SHA256；manifest自身指纹由产物清单返回。'}
+        report_progress('正在整理成果清单和文件校验信息')
         atomic_json(stage/'manifest.json',manifest)
         publish_directory(stage,destination)
+        report_progress('结果包已生成')
         from file_transfer import policy
         limit = policy()['max_file_bytes']
         artifacts = [{**file_location(destination/name),'sha256':jobs.file_hash(destination/name),

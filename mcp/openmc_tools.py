@@ -1,6 +1,8 @@
 """Independent OpenMC operations exposed by both the CLI and standard MCP registry."""
 from __future__ import annotations
 
+from progress_reporting import report_progress
+
 import csv
 from datetime import datetime, timezone
 import hashlib
@@ -77,12 +79,14 @@ def create_model(case_dir: str, template: str = 'synthetic-mgxs', particles: int
         raise Error('目标算例目录已存在；请选择新目录，避免覆盖输入')
     directory.mkdir(parents=True)
     try:
+        report_progress('正在生成模型输入')
         value = api('create', directory, {'template': template, 'particles': particles,
                                         'batches': batches, 'inactive': inactive})
     except Error:
         # Keep any partial products for diagnosis rather than deleting user-visible evidence.
         atomic_json(directory / 'creation-failed.json', {'state': 'failed', 'note': '生成失败，不能当作完整输入使用。'})
         raise
+    report_progress('模型输入已生成')
     if template == 'pincell-multigroup':
         from business import get_case
         value['warnings'] = get_case('openmc-pincell-mg').get('warnings', [])
