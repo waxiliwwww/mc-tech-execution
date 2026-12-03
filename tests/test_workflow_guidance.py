@@ -43,6 +43,17 @@ class WorkflowGuidance(unittest.TestCase):
         self.assertIn('slurm_reference',visible)
         self.assertIn('openmc_list_jobs(include_slurm=true)',visible)
 
+    def test_windows_and_linux_skill_newlines_provide_the_same_connection_guidance(self):
+        with tempfile.TemporaryDirectory() as d,patch.object(guide,'skill_root',return_value=Path(d)):
+            skill=Path(d)/'SKILL.md'
+            text='# Skill\n## 连接时速查\nuse connected tools\n## Other\nnot bootstrap\n'
+            skill.write_bytes(text.encode('utf8'))
+            expected=guide.server_instructions()
+            windows=text.replace('\n','\r\n').encode('utf8')
+            skill.write_bytes(windows)
+            self.assertEqual(guide.server_instructions(),expected)
+            self.assertEqual(guide.get_workflow()['content'].encode('utf8'),windows)
+
     def test_unknown_files_and_missing_installation_fail_without_fallback(self):
         for chapter in ['../SKILL.md','/etc/passwd','unknown','start/../files']:
             with self.assertRaises(ToolExecutionError):guide.get_workflow(chapter)

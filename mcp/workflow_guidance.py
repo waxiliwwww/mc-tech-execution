@@ -37,7 +37,7 @@ def get_workflow(chapter='start'):
 
 def server_instructions():
     """Put the canonical minimal workflow in the first model input, not just a hint to fetch it."""
-    skill = get_workflow('start')['content']
+    skill = get_workflow('start')['content'].replace('\r\n', '\n')
     _, marker, rest = skill.partition('## 连接时速查\n')
     core = rest.split('\n## ', 1)[0].strip()
     if not marker or not core:
