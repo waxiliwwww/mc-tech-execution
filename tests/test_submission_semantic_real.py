@@ -85,12 +85,13 @@ class SubmissionSemanticReal(unittest.IsolatedAsyncioTestCase):
                 for tally,args in ((10,{'energy_bin':0}),(10,{'energy_bin':5}),(10,{'level':1}),(20,{}),(20,{'energy_bin':2})):
                     await call('openmc_plot_mesh',{**selection,'tally_id':tally,**args},False)
                 mesh=await call('openmc_plot_mesh',{**selection,'tally_id':20,'energy_bin':1})
-                report=await call('openmc_export_report',{**selection,'tally_id':20,'format':'markdown'})
+                report=await call('openmc_export_report',{**selection,'tally_id':20,'format':'markdown',
+                    'filter_selection':[{'type':'MeshFilter','bins':[[1,1,1]]}]})
                 python=json.loads(Path(RUNTIME).read_text())['python_command'][0]
                 code='''import openmc,json,sys
 from pathlib import Path
 with openmc.StatePoint(str(next(Path(sys.argv[1]).glob('statepoint.*.h5'))),autolink=False) as p:
- t=p.get_tally(id=20);print(json.dumps({'mesh':t.mean[:,0,0].reshape(2,4)[1].reshape(2,2).tolist(),'mean':t.mean.ravel().tolist(),'std_dev':t.std_dev.ravel().tolist()}))
+ t=p.get_tally(id=20);print(json.dumps({'mesh':t.mean[:,0,0].reshape(2,4)[1].reshape(2,2).tolist(),'mean':t.get_values(filters=[openmc.MeshFilter],filter_bins=[((1,1,1),)]).ravel().tolist(),'std_dev':t.get_values(value='std_dev',filters=[openmc.MeshFilter],filter_bins=[((1,1,1),)]).ravel().tolist()}))
 '''
                 native=await asyncio.to_thread(subprocess.run,[python,'-c',code,str(self.workspace/status['work_dir'])],capture_output=True,text=True,timeout=30)
                 self.assertEqual(native.returncode,0,native.stderr);truth=json.loads(native.stdout)

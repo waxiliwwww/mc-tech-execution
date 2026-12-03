@@ -16,6 +16,8 @@ class WorkspaceStartup(unittest.IsolatedAsyncioTestCase):
         self.tree=OwnedProcessTree();self.http=None
         (self.root/'mcp/.venv').symlink_to(Path(sys.prefix),target_is_directory=True)
         self.env.pop('MC_WORKSPACE');self.env.pop('MCP_CONFIG_FILE');self.env.pop('MCP_HOST')
+        # This journey owns configuration; never inherit the installer's personal workspace.
+        self.env['MC_PERSONAL_CONFIG']=str(self.root/'absent-personal-config.json')
         self.version=(self.root/'VERSION').read_text().strip()
         cfg=json.loads((self.root/'config/openmc.json').read_text())
         cfg.update(openmc_command=[sys.executable,str(fixture.ROOT/'tests/fixtures/mock_openmc.py')],python_command=[sys.executable],data_kind='mock_process_fixture',job_timeout_seconds=30)
