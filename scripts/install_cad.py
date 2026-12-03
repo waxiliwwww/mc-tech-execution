@@ -18,6 +18,7 @@ import uuid
 from urllib.parse import unquote
 
 ROOT = Path(__file__).resolve().parents[1]
+sys.path.insert(0, str(ROOT / 'mcp'))
 REQUIREMENTS = ROOT / 'config/cad-requirements.txt'
 SPEC = ROOT / 'config/cad-runtime.json'
 

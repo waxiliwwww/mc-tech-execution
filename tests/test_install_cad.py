@@ -15,6 +15,18 @@ loader.loader.exec_module(installer)
 
 
 class CadInstallPublication(unittest.TestCase):
+    def test_standalone_installer_resolves_personal_configuration_without_parent_imports(self):
+        with tempfile.TemporaryDirectory() as name:
+            root = Path(name)
+            config = root / 'runtime.json'
+            config.write_text(json.dumps({'min_free_disk_bytes': 0, 'disk_space_check_paths': []}))
+            code = "import runpy,sys;from pathlib import Path;module=runpy.run_path(sys.argv[1]);module['check_install_space'](Path(sys.argv[2]),Path(sys.argv[3]));print('standalone installer ready')"
+            result = subprocess.run([os.sys.executable, '-I', '-c', code,
+                                     str(ROOT/'scripts/install_cad.py'), str(root), str(config)],
+                                    cwd=root, capture_output=True, text=True, timeout=15)
+            self.assertEqual(result.returncode, 0, result.stderr)
+            self.assertIn('standalone installer ready', result.stdout)
+
     def test_config_preserves_other_settings_and_uses_venv_not_base_interpreter(self):
         with tempfile.TemporaryDirectory() as name:
             root = Path(name)

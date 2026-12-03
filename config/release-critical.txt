@@ -96,3 +96,7 @@ test_result_semantics.ResultSemantics
 
 test_personal_config_startup.PersonalConfigStartup
 test_personal_setup.PersonalSetup
+
+# A Windows checkout must start the same MCP guidance without changing resource bytes.
+test_workflow_guidance.WorkflowGuidance.test_windows_and_linux_skill_newlines_provide_the_same_connection_guidance
+test_install_cad.CadInstallPublication.test_standalone_installer_resolves_personal_configuration_without_parent_imports
