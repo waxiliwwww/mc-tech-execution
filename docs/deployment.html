@@ -1,5 +1,64 @@
 <!doctype html>
-<html lang="zh-CN"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>MC工具包部署与接入</title><link rel="stylesheet" href="assets/manual.css"><script src="assets/manual.js" defer></script></head><body><a class="sr-only" href="#content">跳到正文</a><aside class="sidebar"><a class="brand" href="index.html">MC工具包<br>使用与开发手册</a><p class="edition">OpenMC 0.16.0 · 工具包0.27.3</p><nav aria-label="文档导航"><a href="index.html">工具包总览</a><a href="toolkit-usage.html">使用手册</a><a href="deployment.html" aria-current="page">部署与接入</a><a href="toolkit.html">架构设计</a><a href="reference.html">接口参考</a></nav><p class="minor">按任务阅读，参数按需查询。<br>可在本地离线打开。<br><a href="project-records.html">项目资料与验证记录</a></p></aside><main id="content"><h1>MC工具包部署与接入</h1><p><strong>先选使用方式：</strong><a href="#local-process">Linux本机stdio（Windows桥接可选）</a>可按需启动，无需端口；<a href="#mcp-service">Linux常驻HTTP服务</a>沿用原部署。</p><p class="lead">管理员准备计算环境与标准MCP服务；使用者取得地址并完成连接，然后进入计算流程。</p><div class="jump"><a href="#setup">初次安装</a><a href="#configuration">配置与数据</a><a href="#cad-runtime">CAD与报告</a><a href="#mcp-service">标准MCP服务</a><a href="#dsh">宿主接入示例</a><a href="#agent-skill">配套Skill</a><a href="#operations">运行维护</a></div><section id="setup"><h2>1．准备计算服务器</h2><p>服务端使用Linux/WSL；Windows可作为MCP客户端。准备Python 3.10+及venv、Bash、C++编译器/make、curl、tar/bzip2与软件源网络。接口层Python还须提供现有作业管理使用的<code>os.pidfd_open</code>和<code>signal.pidfd_send_signal</code>；部分Conda Python构建不含它们，不能只看版本号。OpenMC环境与接口环境分别配置，无须使用同一个Python。初配会在包内下载运行时及数据，先检查可用磁盘；官方核数据展开约6GB，OpenMC、CAD、Office和计算产物另计。</p><p>quickstart 会检查 OpenMC 环境的 <code>include/eigen3</code>，缺失时补装 <code>eigen=3.4</code>；C++ 自定义源编译依赖它。使用 <code>--openmc-prefix</code> 指向自备环境时，需自行保证该目录存在，否则对应例题会在 <code>compile</code> 步失败。</p><pre class="command"><code># 在完整源码包根目录执行：
+<html lang="zh-CN"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>MC工具包部署与接入</title><link rel="stylesheet" href="assets/manual.css"><script src="assets/manual.js" defer></script></head><body><a class="sr-only" href="#content">跳到正文</a><aside class="sidebar"><a class="brand" href="index.html">MC工具包<br>使用与开发手册</a><p class="edition">OpenMC 0.16.0 · 工具包0.27.4</p><nav aria-label="文档导航"><a href="index.html">工具包总览</a><a href="toolkit-usage.html">使用手册</a><a href="deployment.html" aria-current="page">部署与接入</a><a href="toolkit.html">架构设计</a><a href="reference.html">接口参考</a></nav><p class="minor">按任务阅读，参数按需查询。<br>可在本地离线打开。<br><a href="project-records.html">项目资料与验证记录</a></p></aside><main id="content"><h1>MC工具包部署与接入</h1><p><strong>先选使用方式：</strong><a href="#local-process">Linux本机stdio（Windows桥接可选）</a>可按需启动，无需端口；<a href="#mcp-service">Linux常驻HTTP服务</a>沿用原部署。</p><p class="lead">管理员准备计算环境与标准MCP服务；使用者取得地址并完成连接，然后进入计算流程。</p><div class="jump"><a href="#setup">初次安装</a><a href="#configuration">配置与数据</a><a href="#cad-runtime">CAD与报告</a><a href="#mcp-service">标准MCP服务</a><a href="#dsh">宿主接入示例</a><a href="#agent-skill">配套Skill</a><a href="#operations">运行维护</a><a href="#storage-layout">目录与保留</a></div><section id="storage-layout"><h2>安装、工作区与文件保留</h2>
+<p><strong>熟手速查：</strong>安装只准备一套程序与依赖；默认工作区是包内<code>workspace/</code>，自定义工作区只替换这一个根目录。stdio与HTTP使用同一套规则。未提交的模型和成果照常保存，提交后每次计算获得独立作业号。没有定时删除用户成果或核数据的后台任务。</p>
+<pre>mc-tech-execution/                    安装目录
+├─ README.md、docs/                   使用与部署入口
+├─ mcp/、scripts/、config/…            程序、安装/维护入口与发行默认配置
+│  ├─ mcp/.venv/                      MCP接口依赖（不是计算工作区）
+│  └─ config/stdio-connection.local.json  安装器生成的宿主连接配置
+├─ .runtime/                          受管运行时、核数据与部署材料
+│  ├─ install-checks/                 setup.json、stdio.json、http.json及检查日志
+│  └─ http/                          需要额外HTTPS代理时的配置、证书引用与启动日志
+├─ .openmc-env/                       历史/部分安装方式的计算环境；以实际配置为准
+└─ workspace/                        默认工作区；以下整棵树也可在自定义目录
+   ├─ README.md                      安装器写入的用途说明，已有文件不覆盖
+   ├─ cases/名称/                    推荐的模型输入与未提交成果位置
+   │  └─ views/                      几何预览等准备阶段成果
+   ├─ inbox/传输号/                  上传后发布的原始文件，长期保存
+   ├─ examples/                      随包示例（自定义目录不自动复制）
+   ├─ .mc-jobs/作业号/               job.json、solver.log、work/及图/报告/结果包
+   ├─ .mc-scans/扫描号/              批量扫描记录和汇总，引用子作业
+   ├─ .mc-examples/例题实例号/        官方例题准备材料及步骤记录
+   ├─ .mc-slurm/提交号/              远程作业回执和取回状态
+   ├─ .mc-plans/、.mc-backups/       修改计划和原文件备份
+   ├─ .mc-transfers/                 上传/下载会话、续传中间文件和校验记录
+   └─ .mc-logs/                      默认服务事件日志（旧配置可能用mcp/logs）</pre>
+<p>树中目录按需产生，不为一次安装预建全部空目录。<code>cases/</code>是新任务的推荐归类，不是新的路径限制；已有自定义相对目录继续使用。开发者的<code>tests/</code>、<code>fixtures/</code>、<code>artifacts/</code>、<code>build/</code>和<code>dist/</code>分别属于测试、证据或构建分发，不是日常计算的默认输出位置。<code>.mc-*</code>是工具维护的记录目录，不要手动挪动里面的文件。</p>
+<h3>默认目录、自定义目录与两种接入方式</h3>
+<p>首次使用无需指定目录。安装器会保存实际采用的位置；以后HTTP、stdio、直接CLI与维护入口都沿用它。有效优先级是显式<code>MC_WORKSPACE</code> → 个人配置<code>workspace</code> → 旧安装保存值 → 本包<code>workspace/</code>。同一Linux账号的个人配置默认位于<code>~/.config/openmc-forge/config.json</code>；<code>MC_PERSONAL_CONFIG</code>可选另一份配置。两个独立账号/节点有各自配置；需要不同工作区的服务应显式指定，不能只凭“同一仓库”认为会共享数据。</p>
+<pre>bash scripts/local-setup.sh --workspace /data/mc-workspace
+./cleanup.sh --layout
+./cleanup.sh --layout --json</pre>
+<p>相对路径始终以当前服务器工作区为起点，工具返回的<code>server_path</code>才是服务器完整位置。远端HTTP目录和宿主Windows下载目录是两个地方；stdio在同机运行也不会把全部成果自动复制到聊天附件目录。</p>
+<p><strong>切换目录不等于迁移数据。</strong>保存新位置后，重新连接/启动的服务读取新工作区；正在运行的旧服务与已提交作业继续使用原位置。原作业在原工作区查询。需要带走历史时，另行安排停止写入、完整搬迁与读回核对，不能只改配置后删旧目录。换工作区不需要重装OpenMC、CAD、Office或核数据。</p>
+<h3>只准备、不提交，也有完整成果</h3>
+<p>例如“先建立燃料棒模型，画几何图，暂不计算”：输入保存在<code>cases/pin-cell/</code>，几何预览保存在其<code>views/</code>，原始上传位于<code>inbox/传输号/</code>。这些内容默认保留；此时没有作业号，也不会为了归档创建假作业。</p>
+<p>之后提交两次：各自在<code>.mc-jobs/作业号/</code>保存输入快照、日志和计算输出，原模型仍在原处。后续图、报告与结果包归所属作业；扫描和官方例题用自己的记录关联子作业。不需要再在工作区外建立一套“results”“acceptance-results”。终端自行运行的任意脚本不会自动受工具包归档，Agent应将准备阶段文件放进当前任务目录，并沿工具返回的位置交付。</p>
+<h3>哪些保留，哪些能清理</h3>
+<div class="table-wrap"><table><thead><tr><th>文件种类</th><th>默认处理</th><th>清理后的影响</th></tr></thead><tbody>
+<tr><td>原始输入、inbox、未提交模型、几何图、校核成果</td><td>长期保留；不因未提交、安装结束或聊天结束删除</td><td>是用户成果，不能当缓存；按明确选定的业务目录另行归档/删除</td></tr>
+<tr><td>已完成、失败、取消的作业与扫描</td><td>保留结果及诊断证据；已有cleanup.sh先预览、再明确选择；维护窗口执行</td><td>删除所选记录同时删除其中快照、原始输出、图和报告，之后无法按原编号分析；扫描/例题关联一并核对</td></tr>
+<tr><td>运行中、排队、状态未知或远程尚未取回的任务</td><td>保留，沿原编号查状态/接续；停止MCP不等于取消计算</td><td>不能按缓存或“过期文件”清理；Slurm回执不纳入普通本地作业清理</td></tr>
+<tr><td>OpenMC/CAD/Office环境、核数据、固定官方资源与安装回执</td><td>长期复用；它们虽然能重新下载，仍是运行依赖</td><td>删除会影响后续使用，部分原作业也可能依赖外部核数据；工作区清理不碰它们</td></tr>
+<tr><td>上传中间文件与已发布上传</td><td>未完成上传保留供续传；finish发布到inbox后释放中间字节；会话与指纹记录保留</td><td>close_transfer只关闭未完成传输；已发布原件继续保留</td></tr>
+<tr><td>服务端下载快照</td><td>宿主文件客户端在完整SHA校验、无覆盖保存后关闭；失败时保留原编号与快照供续传</td><td>明确关闭后释放下载副本；服务器原作业结果和本机已下载文件不删。仅预览/准备下载不代表宿主已取回</td></tr>
+<tr><td>构建、导出、安装探针的临时目录</td><td>正常完成及已处理异常时由创建者释放；中断续传文件不按此规则删除</td><td>断电/强杀遗留不做盲目通配删除；先核对创建者、进行中的操作和关联</td></tr>
+<tr><td>服务事件日志、计算日志、安装验收材料</td><td>计算日志随作业；服务日志独立保留，目前无自动轮转清理；安装检查保存每种检查的最近一份回执/日志</td><td>日志与回执用于诊断。重跑检查替换该检查的最近回执，不累积随机目录；首次故障需调查时先归档必要证据</td></tr>
+<tr><td>宿主下载文件、.part、传输回执和锁文件</td><td>成功文件按用户指定位置保留；.part在成功发布后释放；中断时保留；回执及小锁文件保留用于重试与校验</td><td>由宿主管理，服务端不能删除；不要把回执当可随意丢弃的缓存</td></tr>
+</tbody></table></div>
+<p>服务端缓存按现有传输限额管理，达限额时提示关闭明确编号或扩容；不自动删除成果腾空间。不存在一个“清空缓存”就安全删除所有隐藏目录的操作。核对位置和规则用<code>./cleanup.sh --layout</code>；清理正式记录仍用原<code>--job-id</code>、<code>--scan-id</code>、<code>--example-id</code>与<code>--older-than-days</code>预览。</p>
+<h3>安装结束交付固定位置</h3>
+<p>安装器生成<code>config/stdio-connection.local.json</code>，最近一次成功的环境/工作区检查存入<code>.runtime/install-checks/setup.json</code>（含检查时间；准备失败不会把上次成功改成此次成功）。需要验证MCP时用随包入口，不在项目根旁另写verify脚本或新建多个acceptance目录：</p>
+<pre>mcp/.venv/bin/python scripts/check-install.py --transport stdio
+# 已启动HTTP服务后，替换成实际MCP地址；HTTPS使用系统已信任的证书
+mcp/.venv/bin/python scripts/check-install.py --transport http --url http://127.0.0.1:8770/mcp
+# 可选核对服务器实际工作区；这里填写服务器完整路径
+mcp/.venv/bin/python scripts/check-install.py --transport stdio --expect-workspace /data/mc-workspace</pre>
+<p>结果固定存入<code>.runtime/install-checks/stdio.json</code>或<code>http.json</code>，失败同样返回失败状态和回执。检查实际MCP版本、工具定义、运行环境和工作区，不提交计算；它不能代替Helix等宿主真实调用，也不冒充物理验收。只需安装时检查一次，普通连接不运行安装或全套验收。</p>
+<p>HTTP本体沿<code>mcp/start.sh</code>或<code>deploy/mc-tools.service.example</code>运行，共用<code>mcp/.venv</code>，无需另造serve.py和第二套Python环境。已有HTTPS网关直接复用；确需新代理时参考<code>deploy/nginx-mcp.conf.example</code>，部署材料统一收在<code>.runtime/http/</code>，证书/私钥留在部署方受管位置或其private子目录，使用既有鉴权和证书校验，不自动开放监听、生成凭据或重启服务。</p>
+<p>安装完成的答复只需列清：安装位置、实际工作区、运行时/核数据的实际位置（含复用外部旧安装）、接入配置、检查回执，以及是否真实提交了作业。以<code>openmc_environment</code>返回的<code>storage</code>和<code>nuclear_data</code>为准。已有安装不自动搬迁；升级不得删除仍被运行时或作业引用的旧目录。历史安装若通过.runtime符号链接复用旧运行时，安装检查也在该共享目录中保存最近回执；storage显示解析后的实际位置和回执所属安装，不能删除链接指向的旧目录。</p>
+</section>
+<section id="setup"><h2>1．准备计算服务器</h2><p>服务端使用Linux/WSL；Windows可作为MCP客户端。准备Python 3.10+及venv、Bash、C++编译器/make、curl、tar/bzip2与软件源网络。接口层Python还须提供现有作业管理使用的<code>os.pidfd_open</code>和<code>signal.pidfd_send_signal</code>；部分Conda Python构建不含它们，不能只看版本号。OpenMC环境与接口环境分别配置，无须使用同一个Python。初配会在包内下载运行时及数据，先检查可用磁盘；官方核数据展开约6GB，OpenMC、CAD、Office和计算产物另计。</p><p>quickstart 会检查 OpenMC 环境的 <code>include/eigen3</code>，缺失时补装 <code>eigen=3.4</code>；C++ 自定义源编译依赖它。使用 <code>--openmc-prefix</code> 指向自备环境时，需自行保证该目录存在，否则对应例题会在 <code>compile</code> 步失败。</p><pre class="command"><code># 在完整源码包根目录执行：
 df -h .
 ./quickstart.sh
 ./mc.sh call openmc_environment '{}'

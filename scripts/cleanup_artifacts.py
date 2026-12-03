@@ -219,6 +219,7 @@ def apply_plan(value, refresh):
 def main():
     parser = argparse.ArgumentParser(description='维护窗口清理内部计算/扫描记录；默认仅预览，不删除原算例目录')
     parser.add_argument('--workspace', default=None)
+    parser.add_argument('--layout', action='store_true', help='只显示目录用途、实际位置和保留规则；不删除')
     parser.add_argument('--job-id', action='append', default=[])
     parser.add_argument('--scan-id', action='append', default=[])
     parser.add_argument('--example-id', action='append', default=[], help='官方例题实例编号；连同所属步骤作业清理，保留原输入')
@@ -231,6 +232,18 @@ def main():
         from personal_config import workspace
         args.workspace = workspace(ROOT)
     try:
+        if args.layout:
+            if args.apply or args.job_id or args.scan_id or args.example_id or args.older_than_days is not None:
+                raise CleanupError('--layout只读查看目录；不能与删除选择混用')
+            from storage_layout import describe
+            value=describe(ROOT,Path(args.workspace).resolve())
+            if args.json:print(json.dumps(value,ensure_ascii=False,indent=2))
+            else:
+                for key,label in [('installation','安装位置'),('workspace','实际工作区'),('personal_config','个人配置'),('service_logs','服务日志'),('installation_checks','安装检查')]:
+                    print(label+'：'+value[key])
+                for item in value['directories']:print(item['path']+'：'+item['role']+'；'+item['retention'])
+                print(value['workspace_change']);print(value['retention'])
+            return 0
         raw = Path(args.workspace).absolute()
         if raw.is_symlink() or raw == Path('/'):raise CleanupError('工作区不能为符号链接或系统根目录')
         workspace = raw.resolve(strict=True)
@@ -257,7 +270,8 @@ def main():
                 print('删除失败：' + result['error'])
                 print('已删除：' + json.dumps(result['removed'], ensure_ascii=False))
                 print('未删或可能部分删除：' + json.dumps(result['not_removed_or_partial'], ensure_ascii=False))
-            print('原算例、配置、知识库与外部核数据库保持；记录目录内输入快照和数据副本随记录删除。')
+            print('原算例、未提交成果、inbox上传原件、配置、运行时、核数据、Slurm回执和修复备份保留；所选记录内快照、结果、图和报告随记录删除。')
+            print('传输缓存另用openmc_close_transfer按编号关闭；已下载文件由宿主管理。完整目录规则：./cleanup.sh --layout')
             if not args.apply:print('核对后，在停止服务及其他CLI写操作的维护窗口，用相同选择加 --apply 执行。')
         return 1 if result['state']=='partial_failure' else 0
     except (CleanupError, OSError) as error:

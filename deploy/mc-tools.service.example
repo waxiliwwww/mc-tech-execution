@@ -10,7 +10,7 @@ WorkingDirectory=@PACKAGE_DIR@
 ExecStart=@PACKAGE_DIR@/mcp/.venv/bin/python @PACKAGE_DIR@/mcp/server.py
 Environment=MCP_HOST=127.0.0.1
 Environment=MCP_PORT=8770
-EnvironmentFile=-%h/.config/mc-toolkit/service.env
+EnvironmentFile=-%h/.config/openmc-forge/service.env
 Restart=on-failure
 RestartSec=5
 TimeoutStopSec=30

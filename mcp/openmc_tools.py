@@ -57,6 +57,8 @@ def environment(check_slurm: bool = False, slurm_reference: str | None = None) -
                                                 'false不表示核数据不可用。请查看nuclear_data的source/index_path/index_exists，'
                                                 '再对具体模型执行openmc_validate_inputs；索引存在不证明库文件齐备。')
     result['nuclear_data'] = deployment_status(cfg)
+    from storage_layout import describe
+    result['storage'] = describe(ROOT, workspace())
     from openmc_slurm import site_context
     result['slurm'] = site_context(check_slurm, slurm_reference)
     from personal_config import summary

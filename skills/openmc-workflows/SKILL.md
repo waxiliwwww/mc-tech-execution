@@ -2,11 +2,13 @@
 name: openmc-workflows
 description: 用户要OpenMC模型接入、建模、改参计算、扫描、结果绘图报告或失败诊断时，用已连接的OpenMC Forge MCP组织完整任务，自己处理参数发现、路径、等待和文件交接；只询问必要业务条件。概念解释不计算，不替用户决定物理条件。
 metadata:
-  version: "0.27.0"
+  version: "0.27.4"
   toolkit: openmc-forge
 ---
 
 # OpenMC任务工作流
+
+目录与保留：先以openmc_environment返回的workspace/storage为准；新准备任务推荐cases/名称/，已有相对目录继续有效。未提交模型、几何预览和校核成果是持久成果，不创建假作业归档，也不因聊天结束删除。正式提交后沿原job_id保存、查询和交付；上传inbox原件不是缓存。下载客户端成功校验后关闭传输缓存，中断沿原编号续传。切换workspace不搬数据、不重装运行时，不删除原目录；完整规则见部署文档storage-layout。
 
 用户表达需求、补充必要业务信息、取得成果；Agent负责内部操作。需要已连接的OpenMC Forge MCP；技能不启动服务、不改模型配置、不安装依赖。优先复用已有模型、完成作业和结果，只有用户要求计算才准备新作业。
 

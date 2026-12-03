@@ -84,6 +84,18 @@ entry={'command':'/bin/bash','args':[str(root/'mcp/stdio.sh')]}
 save(root/'config/stdio-connection.local.json',{'mcpServers':{'openmc-forge':entry}})
 print('准备完成。个人配置：'+str(personal_config.location()))
 print('工作区：'+str(workspace))
+from storage_layout import checks_directory, describe, write_workspace_guide
+layout=describe(root,workspace)
+guide=write_workspace_guide(root,workspace)
+checks=checks_directory(root);checks.mkdir(parents=True,exist_ok=True)
+from datetime import datetime, timezone
+save(checks/'setup.json',{'state':'passed','scope':'last_successful_runtime_and_workspace_setup','checked_at':datetime.now(timezone.utc).isoformat(),'package_version':(root/'VERSION').read_text().strip(),
+    'storage':layout,'checks':{key:bool(state.get(key)) for key in ('api_available','executable_available','openmc_version_matches')},
+    'host_connection_verified':False,'job_submitted':False})
+print('安装检查：'+str(checks/'setup.json')+'（环境与工作区检查；尚未验证宿主接入）')
+print('工作区说明：'+str(workspace/'README.md')+('（已创建）' if guide else '（保留原文件）'))
+print('未提交输入和成果保留；提交后按作业号保存；切换工作区不搬迁旧数据。')
+print('MCP接入检查：mcp/.venv/bin/python scripts/check-install.py --transport stdio；HTTP加 --transport http --url <实际MCP地址>')
 sys.path.insert(0,str(root/'scripts'))
 from install_local_extras import cad_status
 from openmc_runtime import config
